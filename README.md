@@ -203,13 +203,13 @@ In the image pipeline, the producer and consumer access the same mapped region. 
 A producer-consumer design can use process-shared POSIX semaphores to coordinate free and ready slots, or a mutex to protect a critical section. Double buffering can reduce contention by separating the buffer being written from the buffer being consumed.
 
 <p align="center">
-  <img src="docs/figures/frame-synchronization.svg" width="760" alt="Proposed synchronized frame publication protocol (design extension)">
+  <img src="docs/figures/frame-synchronization.svg" width="760" alt="Proposed frame synchronization using shared buffer ownership">
 </p>
 
 
-<p align="center"><em>Proposed synchronized frame publication protocol (design extension)</em></p>
+<p align="center"><em>Proposed frame synchronization using shared buffer ownership</em></p>
 
-The implemented pipeline uses concurrent processes and shared-memory exchange. The semaphore-based protocol shown above is a design extension that illustrates how to coordinate frame ownership; POSIX threads are another architectural option. Buffer capacity, backpressure and data freshness become important when producer and consumer rates differ.
+The current pipeline uses independent processes and a shared image buffer. The proposed semaphore-based publication protocol extends this architecture by coordinating frame ownership. POSIX threads offer an alternative execution model within a single address space. Buffer capacity, backpressure and data freshness guide the choice of synchronization strategy when producer and consumer rates differ.
 
 ## 7. Asynchronous Programming and Event-Driven I/O
 
@@ -275,20 +275,20 @@ $$
 
 The synthetic workload isolates the relationship between data exchange and image processing, using bounding-box estimation as a compact example of a computational stage.
 
-On embedded robotic platforms, processing time, scheduling latency, jitter, memory bandwidth and queue depth determine how effectively such pipelines can meet timing requirements. Periodic execution using sleep calls provides a basic timing mechanism, while deterministic real-time operation requires additional scheduling and timing analysis. Profiling and deadline monitoring are natural extensions; no measured latency bounds are established here.
+On embedded robotic platforms, processing time, scheduling latency, jitter, memory bandwidth and queue depth determine how effectively such pipelines can meet timing requirements. The applications use sleep-based periodic execution. Profiling, deadline monitoring and scheduling analysis provide a methodology for adapting this architecture to workloads with explicit real-time requirements.
 
 ## 9. Network Programming and Communication Protocols
 
 When computational components move from a single host to multiple computing nodes, local IPC can be complemented by network communication. TCP provides reliable, ordered byte-stream transport, whereas UDP provides datagrams without delivery or ordering guarantees. The choice depends on the application's reliability, latency and data freshness requirements.
 
-The networked application extends the local image pipeline with IPv4 TCP client and server modes. The intended architecture sends directional commands to a remote producer, while image data remains local to each node.
+The networked application extends the local image pipeline with IPv4 TCP client and server modes. Its architecture is designed to exchange directional commands between nodes while keeping image processing and shared-memory data local to each node.
 
 <p align="center">
-  <img src="docs/figures/network-architecture.svg" width="760" alt="Intended distributed command and local processing architecture">
+  <img src="docs/figures/network-architecture.svg" width="760" alt="Distributed command and local image-processing architecture">
 </p>
 
 
-<p align="center"><em>Intended distributed command and local processing architecture</em></p>
+<p align="center"><em>Distributed command and local image-processing architecture</em></p>
 
 
 ```c
@@ -319,9 +319,9 @@ Source: [`utility.h`](applications/networked-vision/src/utility.h#L343-L363).
 
 The server creates a stream socket, binds an address, listens and accepts a connection. The client uses `connect()` to establish the connection. The default configuration uses loopback and port 3500; the server helper binds to `INADDR_ANY`.
 
-The network application illustrates the client–server structure and socket lifecycle. A complete command protocol additionally needs message framing, payload validation, partial-I/O handling and connection-state management. Remote command exchange in this prototype remains unverified and requires further integration work.
+The network application implements the client–server structure and socket lifecycle. Message framing, payload validation, partial-I/O handling and connection-state management are key considerations for the command interface. End-to-end remote command exchange remains pending integration testing.
 
-Network interfaces also introduce security considerations. Restricting exposure, validating inputs, applying least-privilege permissions and authenticating peers are important design decisions. Authentication and encryption are extensions to this prototype, which is intended for an isolated development environment.
+The TCP implementation targets isolated development environments. Deployment across untrusted networks would require authentication, encrypted communication, input validation and appropriate access controls.
 
 ## 10. Process Supervision and Reliability
 
@@ -344,7 +344,7 @@ The following applications bring together the operating-system mechanisms discus
 |---|---|---|
 | Multiprocess control and supervision | Separate operator interfaces, simulated X/Z actuators, estimator and watchdog | [Source](applications/robotic-hoist-control/) |
 | Shared-memory image processing | Independent image producer and tracking consumer | [Source](applications/shared-memory-vision/) |
-| Distributed client-server communication | TCP command exchange combined with local shared-memory processing | [Source](applications/networked-vision/) |
+| Distributed client-server communication | TCP socket interfaces designed for command exchange alongside local shared-memory processing | [Source](applications/networked-vision/) |
 
 The first application simulates a two-axis hoist, including velocity integration and a sensor error model. The second isolates image generation and processing. The third explores how the local pipeline can be extended across a network. Together they demonstrate application decomposition, communication interfaces and the tradeoffs involved in coordinating independent computational components.
 
@@ -363,7 +363,7 @@ make
 ./bin/master
 ```
 
-Run the applications in an isolated development environment, with one instance per IPC namespace. The original implementations were exercised through interactive simulations; the reorganized source has not yet undergone a complete build and runtime verification.
+Run the applications in an isolated development environment, with one instance per IPC namespace. The applications were developed and exercised through interactive simulations. The repository provides the reorganized application sources and Makefiles; complete build and runtime verification of this revision remains pending.
 
 ## 13. Repository Structure
 
@@ -378,7 +378,7 @@ README.md
 LICENSE
 ```
 
-Each application contains its own source files, headers and Makefile. The accompanying diagrams describe the implemented architectures and related design extensions.
+Each application contains its own source files, headers and Makefile. The accompanying diagrams explain process organization, communication paths, memory layout and proposed synchronization extensions.
 
 ## 14. Tools and Technologies
 
